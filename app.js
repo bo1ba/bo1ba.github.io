@@ -1,5 +1,5 @@
-import { FIREBASE_CONFIG } from './firebase-config.js?v=5';
-import { LANGS, STRINGS, ITEM_NAMES, detectLang } from './i18n.js?v=5';
+import { FIREBASE_CONFIG } from './firebase-config.js?v=6';
+import { LANGS, STRINGS, ITEM_NAMES, detectLang } from './i18n.js?v=6';
 
 /* ================= 基本資料 ================= */
 const LS_ME = 'roster.me';
@@ -1414,7 +1414,17 @@ function bindUI() {
   $('#compToggle').addEventListener('click', () => { state.editComp = !state.editComp; state.prevSlotSids = null; render(); });
   $('#addCardBtn').addEventListener('click', () => openSignup('admin-new'));
   $('#clearAssignBtn').addEventListener('click', () => { if (confirm(t('confirm.clear'))) write({ assign: null }, t('toast.cleared')); });
-  $('#resetBtn').addEventListener('click', () => { if (confirm(t('confirm.reset'))) write({ signups: null, assign: null }, t('toast.reset')); });
+  // 開新一場:先把目前排在位置上的人記進 config/history(參加次數頁用),再清空報名和排位
+  $('#resetBtn').addEventListener('click', () => {
+    if (!confirm(t('confirm.reset'))) return;
+    const names = flatSlots().map(x => signup(sidAt(x.idx))).filter(Boolean).map(su => su.name);
+    const patch = { signups: null, assign: null };
+    if (names.length) {
+      const at = startAt() || Date.now();
+      patch[`config/history/e${at}`] = { at, title: (cfg().event || {}).title || '', names };
+    }
+    write(patch, names.length ? t('toast.resetRecorded', { n: names.length }) : t('toast.reset'));
+  });
 
   $('#evStart').addEventListener('change', e => {
     const ts = fromUtcInput(e.target.value);
@@ -1460,8 +1470,8 @@ async function init() {
   if (me) { state.query = me; $('#search').value = me; }
   if (!chosen) openLangDlg(true);   // 第一次來:先選語言
   try {
-    if (params.has('mock')) connect((await import('./backend-mock.js?v=5')).createBackend());
-    else if (FIREBASE_CONFIG) connect((await import('./backend-firebase.js?v=5')).createBackend(FIREBASE_CONFIG));
+    if (params.has('mock')) connect((await import('./backend-mock.js?v=6')).createBackend());
+    else if (FIREBASE_CONFIG) connect((await import('./backend-firebase.js?v=6')).createBackend(FIREBASE_CONFIG));
   } catch (e) {
     console.error(e);
     toast(t('toast.dbFail', { err: errMsg(e) }), 8000);

@@ -8,4 +8,5 @@
 - 安全規則在 `database.rules.json`(貼到 Firebase 主控台 → Realtime Database → 規則)。
 - Firebase 網頁設定在 `firebase-config.js`。
 - 武器圖示來自 render.albiononline.com,名稱對照表在 `app.js` 的 `ITEMS`。
+- 參加次數:隊長按「開新一場」時,把當下排在位置上的人寫進 `config/history/e<startAt>`;`stats.html` 讀它統計每個 ID 被排進隊伍幾次(名字不分大小寫)。
 - 本機測試:`python -m http.server 8765` 後開 `http://localhost:8765/?mock`(假資料庫,存在 localStorage,多分頁同步)。

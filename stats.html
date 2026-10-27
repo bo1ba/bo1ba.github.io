@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance · Albion</title>
+  <meta name="theme-color" content="#e0b866">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8A%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="hero">
+    <div class="wrap">
+      <div class="kicker">Albion Online · 20-Man Roster</div>
+      <h1 data-i18n="st.title">參加次數</h1>
+      <div class="event-meta"><span class="meta-chip" id="stTotal" hidden></span></div>
+    </div>
+  </header>
+
+  <div class="wrap toolbar">
+    <a class="btn" href="./" data-i18n="nav.back">← 回到名單</a>
+  </div>
+
+  <main class="wrap">
+    <div class="stats-card" id="stats"><div class="loading">…</div></div>
+  </main>
+
+  <noscript><p class="wrap">JavaScript is required · 這個頁面需要啟用 JavaScript</p></noscript>
+  <script type="module" src="stats.js?v=6"></script>
+</body>
+</html>
