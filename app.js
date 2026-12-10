@@ -35,13 +35,18 @@ const ITEMS = [
   [['rootbound', 'rootbound staff'], 'T8_2H_SHAPESHIFTER_SET2', 'Rootbound Staff'],
   [['oath', 'oathkeeper', 'oathkeepers'], 'T8_2H_DUALMACE_AVALON', 'Oathkeepers'],
   [['evensong'], 'T8_2H_ARCANE_RINGPAIR_AVALON', 'Evensong'],
-  [['one hand arcane', 'arcane staff'], 'T8_MAIN_ARCANESTAFF', 'Arcane Staff'],
+  [['one hand arcane', '1h arcane', 'arcane staff'], 'T8_MAIN_ARCANESTAFF', 'Arcane Staff'],
   [['enigmatic', 'enigmatic staff'], 'T8_2H_ENIGMATICSTAFF', 'Enigmatic Staff'],
   [['ga', 'great arcane', 'great arcane staff'], 'T8_2H_ARCANESTAFF', 'Great Arcane Staff'],
   [['occu', 'occult', 'occult staff'], 'T8_2H_ARCANESTAFF_HELL', 'Occult Staff'],
   [['redemption', 'redemption staff'], 'T8_2H_HOLYSTAFF_UNDEAD', 'Redemption Staff'],
   [['fallen', 'fallen staff'], 'T8_2H_HOLYSTAFF_HELL', 'Fallen Staff'],
   [['blight', 'blight staff'], 'T8_2H_NATURESTAFF_HELL', 'Blight Staff'],
+  [['ursine', 'ursine maulers'], 'T8_2H_KNUCKLES_KEEPER', 'Ursine Maulers'],
+  [['wild', 'wild staff'], 'T8_2H_WILDSTAFF', 'Wild Staff'],
+  [['rot', 'rotcaller staff'], 'T8_MAIN_CURSEDSTAFF_CRYSTAL', 'Rotcaller Staff'],
+  [['頭顱', 'cursed skull'], 'T8_2H_SKULLORB_HELL', 'Cursed Skull'],
+  [['rat redemption staff / rat'], 'T8_2H_HOLYSTAFF_UNDEAD', 'Rat Redemption Staff / rat'],
   [['royal armor'], 'T8_ARMOR_PLATE_ROYAL', 'Royal Armor'],
   [['royal jacket'], 'T8_ARMOR_LEATHER_ROYAL', 'Royal Jacket'],
   [['royal robe'], 'T8_ARMOR_CLOTH_ROYAL', 'Royal Robe'],
@@ -51,34 +56,34 @@ const ITEMS = [
 const CL20_CONFIG = {
   event: { title: 'Crystal League 20v20', time: '', note: '' },
   comp: [
-    { role: 'tank', name: '前排／輔助', slots: [
-      { weapon: 'HMace', note: '不要死、雙藥、跳鞋' },
-      { weapon: 'HMace', note: '不要死、雙藥、跳鞋' },
-      { weapon: 'Hammer', note: '巨大藥' },
-      { weapon: 'Golem', note: 'royal' },
-      { weapon: 'bear', note: '' },
-      { weapon: '熊拳', note: '' },
-      { weapon: 'arcane', note: '' },
+    { role: 'tank', name: '前排', slots: [
+      { weapon: 'heavy mace', note: '不要死、雙藥、跳鞋' },
+      { weapon: 'heavy mace', note: '不要死、雙藥、跳鞋' },
+      { weapon: 'hammer', note: '巨大藥' },
+      { weapon: 'earthrune', note: 'royal' },
+      { weapon: 'ursine maulers', note: '' },
     ] },
     { role: 'support', slots: [
-      { weapon: 'RB', note: 'Judi ★' },
+      { weapon: 'rootbound', note: 'Judi ★' },
+      { weapon: 'oathkeeper', note: '' },
+      { weapon: '1h Arcane / Enigmatic', note: '' },
     ] },
     { role: 'dps', slots: [
-      { weapon: 'LC', note: '★' },
-      { weapon: 'Forge', note: 'royal' },
-      { weapon: 'LC', note: '' },
-      { weapon: 'LC', note: 'Druid cowl 鳥頭' },
-      { weapon: 'Fire', note: '恐懼火＋刺客頭，或火鳥＋鳥頭' },
+      { weapon: 'lightcaller', note: '★' },
+      { weapon: 'forge hammer', note: 'royal' },
+      { weapon: 'lightcaller', note: '' },
+      { weapon: 'lightcaller', note: 'Druid cowl 鳥頭' },
+      { weapon: 'dawnsong', note: '恐懼火＋刺客頭，或火鳥＋鳥頭' },
       { weapon: 'Rot/頭顱', note: '' },
     ] },
     { role: 'healer', slots: [
-      { weapon: '1h Holy', note: '★' },
-      { weapon: 'Holy', note: '' },
-      { weapon: 'Holy', note: '' },
-      { weapon: 'Wild', note: '狂野' },
+      { weapon: 'redemption staff', note: '★' },
+      { weapon: 'redemption staff', note: '' },
+      { weapon: 'redemption staff', note: '' },
+      { weapon: 'wild', note: '狂野' },
     ] },
     { role: 'other', name: 'Rat', slots: [
-      { weapon: 'Rat 1h Holy / rat', note: '不耗藍頭、跟主團奶前點（非啞巴位）' },
+      { weapon: 'Rat Redemption Staff / rat', note: '不耗藍頭、跟主團奶前點（非啞巴位）' },
       { weapon: 'any dps / rat', note: '' },
     ] },
   ],
@@ -1348,7 +1353,7 @@ function onAuthChanged(user) {
         if ($('#adminDlg').open) $('#adminDlg').close();
         if (!was) toast(t('toast.captain'));
         seedConfig();
-        regroupCl20();
+        updateCl20Weapons();
       } else {
         $('#uidText').textContent = user.uid;
         if (!$('#adminDlg').open) $('#adminDlg').showModal();
@@ -1399,31 +1404,58 @@ async function seedConfig() {
   await write(patch, t('toast.imported', { n }));
 }
 
-// Replace the original CL20 grouping while its index-based assignments are empty.
-let regroupingCl20 = false;
-async function regroupCl20() {
-  if (!IS_CL20 || regroupingCl20 || !state.isAdmin || !state.loaded.has('assign') || Object.keys(state.assign).length) return;
+// Apply the CL20 weapon changes and keep assignments attached to their original slots.
+function planCl20WeaponUpdate(groups, assign) {
+  const weapons = new Map([
+    ['hmace', 'heavy mace'], ['golem', 'earthrune'], ['bear', 'oathkeeper'], ['熊拳', 'ursine maulers'],
+    ['arcane', '1h Arcane / Enigmatic'], ['rb', 'rootbound'], ['lc', 'lightcaller'], ['forge', 'forge hammer'],
+    ['fire', 'dawnsong'], ['1h holy', 'redemption staff'], ['holy', 'redemption staff'],
+    ['rat 1h holy / rat', 'Rat Redemption Staff / rat'],
+  ]);
+  const supportIndex = groups.findIndex(group => group.role === 'support' && group.name !== '核心');
+  if (supportIndex < 0) return null;
 
-  const groups = asList(state.config?.comp);
-  const core = groups.find(group => group.role === 'support' && group.name === '核心');
-  const slots = asList(core?.slots);
-  const [lc, rb, holy] = slots;
-  if (slots.length !== 3 || [lc.weapon, rb.weapon, holy.weapon].join(',') !== 'LC,RB,1h Holy') return;
-
-  const dps = groups.find(group => group.role === 'dps');
-  const healer = groups.find(group => group.role === 'healer');
-  if (!dps || !healer) return;
-
-  const comp = groups.filter(group => group !== core).flatMap(group => {
-    if (group === dps) return [{ role: 'support', slots: [rb] }, { ...group, slots: [lc, ...asList(group.slots)] }];
-    if (group === healer) return [{ ...group, slots: [holy, ...asList(group.slots)] }];
-    return [group];
+  let oldIndex = 0;
+  let changed = false;
+  const moved = [];
+  const next = groups.map(group => {
+    const slots = [];
+    for (const slot of group.slots) {
+      const name = String(slot.weapon || '').trim().toLowerCase();
+      const weapon = weapons.get(name);
+      const entry = { slot: weapon ? { ...slot, weapon } : slot, oldIndex: oldIndex++ };
+      if (weapon) changed = true;
+      if (group.role === 'tank' && (name === 'arcane' || name === 'bear')) moved.push(entry);
+      else slots.push(entry);
+    }
+    const name = group.role === 'tank' && group.name === '前排／輔助' ? '前排' : group.name;
+    return name ? { ...group, name, slots } : { ...group, slots };
   });
-  regroupingCl20 = true;
+  if (!changed) return null;
+
+  next[supportIndex].slots.push(...moved);
+  const patch = { 'config/comp': next.map(group => ({ ...group, slots: group.slots.map(entry => entry.slot) })) };
+  if (Object.keys(assign).length) {
+    patch.assign = {};
+    next.flatMap(group => group.slots).forEach((entry, index) => {
+      const player = assign['s' + entry.oldIndex];
+      if (player) patch.assign['s' + index] = player;
+    });
+  }
+  return patch;
+}
+
+let updatingCl20Weapons = false;
+async function updateCl20Weapons() {
+  if (!IS_CL20 || updatingCl20Weapons || !state.isAdmin || !state.loaded.has('assign')) return;
+  const patch = planCl20WeaponUpdate(comp(), state.assign);
+  if (!state.config || !patch) return;
+
+  updatingCl20Weapons = true;
   try {
-    await write({ 'config/comp': comp }, t('toast.compSaved'));
+    await write(patch, t('toast.compSaved'));
   } finally {
-    regroupingCl20 = false;
+    updatingCl20Weapons = false;
   }
 }
 
@@ -1464,14 +1496,14 @@ function connect(backend) {
     state.config = v;
     state.loaded.add('config');
     seedConfig();
-    regroupCl20();
+    updateCl20Weapons();
     render();
     tick();
   });
   B.watch('assign', v => {
     state.assign = v || {};
     state.loaded.add('assign');
-    regroupCl20();
+    updateCl20Weapons();
     render();
   });
   B.watch('signups', v => {
