@@ -51,11 +51,6 @@ const ITEMS = [
 const CL20_CONFIG = {
   event: { title: 'Crystal League 20v20', time: '', note: '' },
   comp: [
-    { role: 'support', name: '核心', slots: [
-      { weapon: 'LC', note: '★' },
-      { weapon: 'RB', note: 'Judi ★' },
-      { weapon: '1h Holy', note: '★' },
-    ] },
     { role: 'tank', name: '前排／輔助', slots: [
       { weapon: 'HMace', note: '不要死、雙藥、跳鞋' },
       { weapon: 'HMace', note: '不要死、雙藥、跳鞋' },
@@ -65,7 +60,11 @@ const CL20_CONFIG = {
       { weapon: '熊拳', note: '' },
       { weapon: 'arcane', note: '' },
     ] },
+    { role: 'support', slots: [
+      { weapon: 'RB', note: 'Judi ★' },
+    ] },
     { role: 'dps', slots: [
+      { weapon: 'LC', note: '★' },
       { weapon: 'Forge', note: 'royal' },
       { weapon: 'LC', note: '' },
       { weapon: 'LC', note: 'Druid cowl 鳥頭' },
@@ -73,6 +72,7 @@ const CL20_CONFIG = {
       { weapon: 'Rot/頭顱', note: '' },
     ] },
     { role: 'healer', slots: [
+      { weapon: '1h Holy', note: '★' },
       { weapon: 'Holy', note: '' },
       { weapon: 'Holy', note: '' },
       { weapon: 'Wild', note: '狂野' },
@@ -1348,6 +1348,7 @@ function onAuthChanged(user) {
         if ($('#adminDlg').open) $('#adminDlg').close();
         if (!was) toast(t('toast.captain'));
         seedConfig();
+        regroupCl20();
       } else {
         $('#uidText').textContent = user.uid;
         if (!$('#adminDlg').open) $('#adminDlg').showModal();
@@ -1398,6 +1399,34 @@ async function seedConfig() {
   await write(patch, t('toast.imported', { n }));
 }
 
+// Replace the original CL20 grouping while its index-based assignments are empty.
+let regroupingCl20 = false;
+async function regroupCl20() {
+  if (!IS_CL20 || regroupingCl20 || !state.isAdmin || !state.loaded.has('assign') || Object.keys(state.assign).length) return;
+
+  const groups = asList(state.config?.comp);
+  const core = groups.find(group => group.role === 'support' && group.name === '核心');
+  const slots = asList(core?.slots);
+  const [lc, rb, holy] = slots;
+  if (slots.length !== 3 || [lc.weapon, rb.weapon, holy.weapon].join(',') !== 'LC,RB,1h Holy') return;
+
+  const dps = groups.find(group => group.role === 'dps');
+  const healer = groups.find(group => group.role === 'healer');
+  if (!dps || !healer) return;
+
+  const comp = groups.filter(group => group !== core).flatMap(group => {
+    if (group === dps) return [{ role: 'support', slots: [rb] }, { ...group, slots: [lc, ...asList(group.slots)] }];
+    if (group === healer) return [{ ...group, slots: [holy, ...asList(group.slots)] }];
+    return [group];
+  });
+  regroupingCl20 = true;
+  try {
+    await write({ 'config/comp': comp }, t('toast.compSaved'));
+  } finally {
+    regroupingCl20 = false;
+  }
+}
+
 async function captainLogin() {
   try {
     await state.backend.captainSignIn();
@@ -1435,12 +1464,14 @@ function connect(backend) {
     state.config = v;
     state.loaded.add('config');
     seedConfig();
+    regroupCl20();
     render();
     tick();
   });
   B.watch('assign', v => {
     state.assign = v || {};
     state.loaded.add('assign');
+    regroupCl20();
     render();
   });
   B.watch('signups', v => {
