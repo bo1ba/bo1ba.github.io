@@ -40,6 +40,8 @@ const ITEMS = [
   [['ga', 'great arcane', 'great arcane staff'], 'T8_2H_ARCANESTAFF', 'Great Arcane Staff'],
   [['occu', 'occult', 'occult staff'], 'T8_2H_ARCANESTAFF_HELL', 'Occult Staff'],
   [['redemption', 'redemption staff'], 'T8_2H_HOLYSTAFF_UNDEAD', 'Redemption Staff'],
+  [['1h holy', 'holy staff'], 'T8_MAIN_HOLYSTAFF', '1h Holy'],
+  [['1h holy / rat'], 'T8_MAIN_HOLYSTAFF', '1h Holy / rat'],
   [['fallen', 'fallen staff'], 'T8_2H_HOLYSTAFF_HELL', 'Fallen Staff'],
   [['blight', 'blight staff'], 'T8_2H_NATURESTAFF_HELL', 'Blight Staff'],
   [['ursine', 'ursine maulers'], 'T8_2H_KNUCKLES_KEEPER', 'Ursine Maulers'],
@@ -77,13 +79,13 @@ const CL20_CONFIG = {
       { weapon: 'Rot/頭顱', note: '' },
     ] },
     { role: 'healer', slots: [
-      { weapon: 'redemption staff', note: '★' },
+      { weapon: '1h Holy', note: 'royal cowl 不耗藍頭' },
       { weapon: 'redemption staff', note: '' },
       { weapon: 'redemption staff', note: '' },
       { weapon: 'wild', note: '狂野' },
     ] },
     { role: 'other', name: 'Rat', slots: [
-      { weapon: 'Rat Redemption Staff / rat', note: '不耗藍頭、跟主團奶前點（非啞巴位）' },
+      { weapon: '1h Holy / rat', note: '不耗藍頭、跟主團奶前點（非啞巴位）' },
       { weapon: 'any dps / rat', note: '' },
     ] },
   ],
@@ -1353,7 +1355,7 @@ function onAuthChanged(user) {
         if ($('#adminDlg').open) $('#adminDlg').close();
         if (!was) toast(t('toast.captain'));
         seedConfig();
-        updateCl20Weapons();
+        updateCl20Holy();
       } else {
         $('#uidText').textContent = user.uid;
         if (!$('#adminDlg').open) $('#adminDlg').showModal();
@@ -1404,58 +1406,39 @@ async function seedConfig() {
   await write(patch, t('toast.imported', { n }));
 }
 
-// Apply the CL20 weapon changes and keep assignments attached to their original slots.
-function planCl20WeaponUpdate(groups, assign) {
-  const weapons = new Map([
-    ['hmace', 'heavy mace'], ['golem', 'earthrune'], ['bear', 'oathkeeper'], ['熊拳', 'ursine maulers'],
-    ['arcane', '1h Arcane / Enigmatic'], ['rb', 'rootbound'], ['lc', 'lightcaller'], ['forge', 'forge hammer'],
-    ['fire', 'dawnsong'], ['1h holy', 'redemption staff'], ['holy', 'redemption staff'],
-    ['rat 1h holy / rat', 'Rat Redemption Staff / rat'],
-  ]);
-  const supportIndex = groups.findIndex(group => group.role === 'support' && group.name !== '核心');
-  if (supportIndex < 0) return null;
-
-  let oldIndex = 0;
-  let changed = false;
-  const moved = [];
-  const next = groups.map(group => {
-    const slots = [];
-    for (const slot of group.slots) {
-      const name = String(slot.weapon || '').trim().toLowerCase();
-      const weapon = weapons.get(name);
-      const entry = { slot: weapon ? { ...slot, weapon } : slot, oldIndex: oldIndex++ };
-      if (weapon) changed = true;
-      if (group.role === 'tank' && (name === 'arcane' || name === 'bear')) moved.push(entry);
-      else slots.push(entry);
+// Update the two CL20 Holy slots without moving their assignments.
+function planCl20HolyUpdate(comp) {
+  const patch = {};
+  for (const [groupIndex, group] of Object.entries(comp || {})) {
+    if (!group) continue;
+    const slots = Object.entries(group.slots || {});
+    if (group.role === 'healer') {
+      const target = slots.find(([, slot]) => slot?.weapon === 'redemption staff' && slot.note === '★');
+      if (target) {
+        const path = `config/comp/${groupIndex}/slots/${target[0]}`;
+        patch[path + '/weapon'] = '1h Holy';
+        patch[path + '/note'] = 'royal cowl 不耗藍頭';
+      }
     }
-    const name = group.role === 'tank' && group.name === '前排／輔助' ? '前排' : group.name;
-    return name ? { ...group, name, slots } : { ...group, slots };
-  });
-  if (!changed) return null;
-
-  next[supportIndex].slots.push(...moved);
-  const patch = { 'config/comp': next.map(group => ({ ...group, slots: group.slots.map(entry => entry.slot) })) };
-  if (Object.keys(assign).length) {
-    patch.assign = {};
-    next.flatMap(group => group.slots).forEach((entry, index) => {
-      const player = assign['s' + entry.oldIndex];
-      if (player) patch.assign['s' + index] = player;
-    });
+    if (group.name === 'Rat') {
+      const target = slots.find(([, slot]) => slot?.weapon === 'Rat Redemption Staff / rat');
+      if (target) patch[`config/comp/${groupIndex}/slots/${target[0]}/weapon`] = '1h Holy / rat';
+    }
   }
   return patch;
 }
 
-let updatingCl20Weapons = false;
-async function updateCl20Weapons() {
-  if (!IS_CL20 || updatingCl20Weapons || !state.isAdmin || !state.loaded.has('assign')) return;
-  const patch = planCl20WeaponUpdate(comp(), state.assign);
-  if (!state.config || !patch) return;
+let updatingCl20Holy = false;
+async function updateCl20Holy() {
+  if (!IS_CL20 || updatingCl20Holy || !state.isAdmin || !state.config) return;
+  const patch = planCl20HolyUpdate(state.config.comp);
+  if (!Object.keys(patch).length) return;
 
-  updatingCl20Weapons = true;
+  updatingCl20Holy = true;
   try {
     await write(patch, t('toast.compSaved'));
   } finally {
-    updatingCl20Weapons = false;
+    updatingCl20Holy = false;
   }
 }
 
@@ -1496,14 +1479,13 @@ function connect(backend) {
     state.config = v;
     state.loaded.add('config');
     seedConfig();
-    updateCl20Weapons();
+    updateCl20Holy();
     render();
     tick();
   });
   B.watch('assign', v => {
     state.assign = v || {};
     state.loaded.add('assign');
-    updateCl20Weapons();
     render();
   });
   B.watch('signups', v => {
