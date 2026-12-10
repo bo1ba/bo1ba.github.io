@@ -272,6 +272,8 @@ h1 {
   border: 1px solid color-mix(in srgb, var(--rc) 30%, transparent);
 }
 .slot-icon img { width: 66px; height: 66px; margin: -6px; object-fit: contain; }
+.slot-icon-pair { width: 86px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.slot-icon-pair img { width: 100%; height: auto; margin: 0; }
 .glyph { font-size: 22px; color: var(--rc); opacity: .85; }
 .slot-no {
   position: absolute; left: 0; top: 0; z-index: 1;
