@@ -63,7 +63,6 @@ const CL20_CONFIG = {
       { weapon: 'heavy mace', note: '不要死、雙藥、跳鞋' },
       { weapon: 'hammer', note: '巨大藥' },
       { weapon: 'earthrune', note: 'royal' },
-      { weapon: 'ursine maulers', note: '' },
     ] },
     { role: 'support', slots: [
       { weapon: 'rootbound', note: 'Judi ★' },
@@ -77,6 +76,7 @@ const CL20_CONFIG = {
       { weapon: 'lightcaller', note: 'Druid cowl 鳥頭' },
       { weapon: 'dawnsong', note: '恐懼火＋刺客頭，或火鳥＋鳥頭' },
       { weapon: 'Rot/頭顱', note: '' },
+      { weapon: 'ursine maulers', note: '' },
     ] },
     { role: 'healer', slots: [
       { weapon: '1h Holy', note: 'royal cowl 不耗藍頭' },
@@ -1355,7 +1355,7 @@ function onAuthChanged(user) {
         if ($('#adminDlg').open) $('#adminDlg').close();
         if (!was) toast(t('toast.captain'));
         seedConfig();
-        updateCl20Holy();
+        moveCl20Ursine();
       } else {
         $('#uidText').textContent = user.uid;
         if (!$('#adminDlg').open) $('#adminDlg').showModal();
@@ -1406,39 +1406,39 @@ async function seedConfig() {
   await write(patch, t('toast.imported', { n }));
 }
 
-// Update the two CL20 Holy slots without moving their assignments.
-function planCl20HolyUpdate(comp) {
-  const patch = {};
-  for (const [groupIndex, group] of Object.entries(comp || {})) {
-    if (!group) continue;
-    const slots = Object.entries(group.slots || {});
-    if (group.role === 'healer') {
-      const target = slots.find(([, slot]) => slot?.weapon === 'redemption staff' && slot.note === '★');
-      if (target) {
-        const path = `config/comp/${groupIndex}/slots/${target[0]}`;
-        patch[path + '/weapon'] = '1h Holy';
-        patch[path + '/note'] = 'royal cowl 不耗藍頭';
-      }
-    }
-    if (group.name === 'Rat') {
-      const target = slots.find(([, slot]) => slot?.weapon === 'Rat Redemption Staff / rat');
-      if (target) patch[`config/comp/${groupIndex}/slots/${target[0]}/weapon`] = '1h Holy / rat';
-    }
-  }
+// Move the existing CL20 Ursine slot and its assignment together.
+function planCl20UrsineMove(groups, assign) {
+  let previousIndex = 0;
+  const next = groups.map(group => ({
+    ...group,
+    slots: group.slots.map(slot => ({ slot, previousIndex: previousIndex++ })),
+  }));
+  const tank = next.find(group => group.role === 'tank');
+  const dps = next.find(group => group.role === 'dps');
+  const from = tank?.slots.findIndex(({ slot }) => slot.weapon === 'ursine maulers');
+  if (!dps || from == null || from < 0) return null;
+
+  dps.slots.push(...tank.slots.splice(from, 1));
+  const patch = { 'config/comp': next.map(group => ({ ...group, slots: group.slots.map(({ slot }) => slot) })) };
+  next.flatMap(group => group.slots).forEach(({ previousIndex }, index) => {
+    const key = 's' + index;
+    const player = assign['s' + previousIndex] ?? null;
+    if ((assign[key] ?? null) !== player) patch['assign/' + key] = player;
+  });
   return patch;
 }
 
-let updatingCl20Holy = false;
-async function updateCl20Holy() {
-  if (!IS_CL20 || updatingCl20Holy || !state.isAdmin || !state.config) return;
-  const patch = planCl20HolyUpdate(state.config.comp);
-  if (!Object.keys(patch).length) return;
+let movingCl20Ursine = false;
+async function moveCl20Ursine() {
+  if (!IS_CL20 || movingCl20Ursine || !state.isAdmin || !state.config || !state.loaded.has('assign')) return;
+  const patch = planCl20UrsineMove(comp(), state.assign);
+  if (!patch) return;
 
-  updatingCl20Holy = true;
+  movingCl20Ursine = true;
   try {
     await write(patch, t('toast.compSaved'));
   } finally {
-    updatingCl20Holy = false;
+    movingCl20Ursine = false;
   }
 }
 
@@ -1479,13 +1479,14 @@ function connect(backend) {
     state.config = v;
     state.loaded.add('config');
     seedConfig();
-    updateCl20Holy();
+    moveCl20Ursine();
     render();
     tick();
   });
   B.watch('assign', v => {
     state.assign = v || {};
     state.loaded.add('assign');
+    moveCl20Ursine();
     render();
   });
   B.watch('signups', v => {
