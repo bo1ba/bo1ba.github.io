@@ -15,6 +15,125 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css?v=7">
+  <style>
+    /* Compact layout for the Crystal League roster. */
+    .wrap { padding-inline: clamp(10px, 1.6vw, 22px); }
+    .hero { padding-block: 12px 4px; }
+    .hero .kicker { font-size: 10px; letter-spacing: .14em; }
+    .hero .kicker::before, .hero .kicker::after { display: none; }
+    .hero h1 { margin: 3px 0; font-size: clamp(23px, 3vw, 34px); }
+    .event-meta { gap: 4px; }
+    .meta-chip { padding: 3px 9px; font-size: 12px; }
+    .event-edit { margin-top: 6px; }
+    .overview { gap: 4px; margin-top: 7px; }
+    .fill { gap: 5px; }
+    .fill-num { font-size: 27px; }
+    .fill-of { font-size: 15px; }
+    .fill-label, .legend, .live { font-size: 11px; }
+    .legend { gap: 3px 10px; }
+    .segbar { gap: 5px; }
+    .seg { height: 5px; }
+
+    .toolbar { gap: 6px; margin-block: 6px 9px; }
+    .toolbar .btn, .adminbar .btn { padding: 5px 9px; font-size: 12px; }
+    .search input { padding-block: 6px; }
+    .adminbar .wrap { gap: 5px; padding-block: 6px; }
+    .ab-label { font-size: 13px; }
+
+    .layout { gap: 10px; padding-bottom: 14px; }
+    body.is-admin .layout { grid-template-columns: minmax(0, 1fr); }
+    body.is-admin .pool { position: static; max-height: none; overflow: visible; }
+    .board, .board.auto { gap: 7px; grid-template-columns: minmax(0, 1fr); }
+    .group { padding: 7px; border-radius: 12px; }
+    .group-head { gap: 6px; margin: 1px 1px 6px; }
+    .role-emblem { width: 25px; height: 25px; border-radius: 7px; }
+    .role-emblem svg { width: 15px; height: 15px; }
+    .group-title { font-size: 15px; }
+    .group-title small { margin-left: 5px; font-size: 10px; }
+    .group-count { padding: 1px 6px; font-size: 11px; }
+
+    .slots { gap: 4px; }
+    .slot { gap: 3px; padding: 5px 6px; border-radius: 8px; }
+    .slot-top { gap: 6px; }
+    .slot-icon { width: 34px; height: 34px; border-radius: 7px; }
+    .slot-icon:not(.slot-icon-pair) img { width: 44px; height: 44px; margin: -5px; }
+    .slot-icon-pair { width: 55px; }
+    .slot-icon .glyph { font-size: 17px; }
+    .slot-no { padding-inline: 3px; font-size: 9px; line-height: 11px; }
+    .w-en { font-size: 12.5px; letter-spacing: 0; }
+    .w-zh { margin-top: 1px; font-size: 11px; line-height: 1.25; }
+    .chips { gap: 3px; margin: 0; }
+    .chip, .chip.k-info { padding: 1px 5px; font-size: 11px; line-height: 1.35; white-space: normal; }
+    .chip span { overflow: visible; overflow-wrap: anywhere; }
+    .chip img { flex: none; width: 16px; height: 16px; }
+    .chip b { padding-left: 0; font-size: 10px; }
+    .slot-player { min-width: 0; min-height: 20px; padding: 2px 5px; border-radius: 6px; }
+    .is-open .slot-player { font-size: 10px; letter-spacing: 0; }
+    .mini .p-name { font-size: 13px; }
+    .comp-edit { gap: 3px; }
+    .comp-edit .inp { padding: 4px 6px; }
+
+    .pool { padding: 9px; }
+    .pool-head { gap: 5px; margin-bottom: 7px; }
+    .pool-head h2 { font-size: 15px; }
+    .pool-empty { padding-block: 12px; }
+    .foot { padding-bottom: 15px; }
+
+    @media (max-width: 719px) {
+      .adminbar { position: static; }
+      .toolbar .btn, .adminbar .btn { min-height: 34px; }
+    }
+    @media (min-width: 370px) and (max-width: 719px) {
+      .board.auto .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 720px) {
+      .hero .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(270px, .75fr);
+        column-gap: 18px;
+        text-align: left;
+      }
+      .hero .kicker { grid-area: 1 / 1; align-self: end; }
+      .hero h1 { grid-area: 2 / 1; }
+      .hero .overview { grid-area: 1 / 2 / span 2; margin: 0; align-self: center; }
+      .hero .event-meta, .hero .event-edit { grid-column: 1 / -1; }
+      .hero .event-meta { justify-content: flex-start; }
+      .hero .event-edit { width: 100%; }
+      .board.auto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .board.auto .role-dps { grid-column: 1 / -1; }
+      .board.auto .role-dps .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      @container (min-width: 205px) {
+        .slot.is-open:not(:has(.comp-edit)) {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(54px, 29%);
+          align-items: center;
+        }
+        .slot.is-open:not(:has(.comp-edit)) .slot-player { grid-column: 2; grid-row: 1; }
+        .slot.is-open:not(:has(.comp-edit)) .chips { grid-column: 1 / -1; }
+      }
+    }
+    @media (min-width: 920px) {
+      .board.auto {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-areas: 'tank support dps' 'heal rat dps';
+      }
+      .board.auto .role-tank { grid-area: tank; }
+      .board.auto .role-support { grid-area: support; }
+      .board.auto .role-dps { grid-area: dps; }
+      .board.auto .role-healer { grid-area: heal; }
+      .board.auto .role-other { grid-area: rat; }
+      .board.auto .role-dps .slots { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (min-width: 1260px) {
+      body.is-admin .layout { grid-template-columns: minmax(0, 1fr) 260px; }
+      body.is-admin .pool { position: sticky; top: 54px; max-height: calc(100vh - 64px); overflow: auto; }
+      .board.auto {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-areas: 'tank support dps dps' 'heal rat dps dps';
+      }
+      .board.auto .role-dps .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
