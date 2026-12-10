@@ -33,6 +33,8 @@ const ITEMS = [
   [['rootbound', 'rootbound staff'], 'T8_2H_SHAPESHIFTER_SET2', 'Rootbound Staff'],
   [['oath', 'oathkeeper', 'oathkeepers'], 'T8_2H_DUALMACE_AVALON', 'Oathkeepers'],
   [['evensong'], 'T8_2H_ARCANE_RINGPAIR_AVALON', 'Evensong'],
+  [['one hand arcane', 'arcane staff'], 'T8_MAIN_ARCANESTAFF', 'Arcane Staff'],
+  [['enigmatic', 'enigmatic staff'], 'T8_2H_ENIGMATICSTAFF', 'Enigmatic Staff'],
   [['ga', 'great arcane', 'great arcane staff'], 'T8_2H_ARCANESTAFF', 'Great Arcane Staff'],
   [['occu', 'occult', 'occult staff'], 'T8_2H_ARCANESTAFF_HELL', 'Occult Staff'],
   [['redemption', 'redemption staff'], 'T8_2H_HOLYSTAFF_UNDEAD', 'Redemption Staff'],
@@ -459,9 +461,15 @@ function renderBoard() {
 
 function slotIcon(s, idx) {
   const w = lookup(s.weapon);
-  return h('div', { class: 'slot-icon', title: itemTitle(w) || s.weapon || '' },
+  const alternatives = w ? [] : String(s.weapon || '').split('/').map(lookup);
+  const pair = alternatives.length === 2 && alternatives.every(item => item && item.id);
+  return h('div', {
+    class: pair ? 'slot-icon slot-icon-pair' : 'slot-icon',
+    title: itemTitle(w) || s.weapon || '',
+  },
     h('span', { class: 'slot-no' }, pad2(idx + 1)),
-    w && w.id ? iconImg(w.id, w.en, 96) : h('span', { class: 'glyph' }, '⚔'));
+    pair ? alternatives.map(item => iconImg(item.id, item.en, 96))
+      : w && w.id ? iconImg(w.id, w.en, 96) : h('span', { class: 'glyph' }, '⚔'));
 }
 
 function noteChip(c) {
