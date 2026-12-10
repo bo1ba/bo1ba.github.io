@@ -2,11 +2,13 @@ import { FIREBASE_CONFIG } from './firebase-config.js?v=6';
 import { LANGS, STRINGS, ITEM_NAMES, detectLang } from './i18n.js?v=6';
 
 /* ================= 基本資料 ================= */
-const LS_ME = 'roster.me';
-const LS_FILTER = 'roster.filter';
+const IS_CL20 = document.documentElement.dataset.roster === 'cl20';
+const rosterKey = key => (IS_CL20 ? 'roster.cl20.' : 'roster.') + key;
+const LS_ME = rosterKey('me');
+const LS_FILTER = rosterKey('filter');
 const LS_LANG = 'roster.lang';
-const LS_NOTIFY = 'roster.notify';
-const LS_LOCKSEEN = 'roster.lockSeen';
+const LS_NOTIFY = rosterKey('notify');
+const LS_LOCKSEEN = rosterKey('lockSeen');
 const MAX_PREFS = 3;
 const LOCK_MS = 15 * 60e3;        // 開始前 15 分鐘鎖定
 const END_MS = 6 * 3600e3;        // 開始後 6 小時視為活動結束
@@ -46,7 +48,43 @@ const ITEMS = [
   [['pve weapon', 'pve'], null, 'PvE Weapon', 'w.pve'],
 ];
 
-const DEFAULT_CONFIG = {
+const CL20_CONFIG = {
+  event: { title: 'Crystal League 20v20', time: '', note: '' },
+  comp: [
+    { role: 'support', name: '核心', slots: [
+      { weapon: 'LC', note: '★' },
+      { weapon: 'RB', note: 'Judi ★' },
+      { weapon: '1h Holy', note: '★' },
+    ] },
+    { role: 'tank', name: '前排／輔助', slots: [
+      { weapon: 'HMace', note: '不要死、雙藥、跳鞋' },
+      { weapon: 'HMace', note: '不要死、雙藥、跳鞋' },
+      { weapon: 'Hammer', note: '巨大藥' },
+      { weapon: 'Golem', note: 'royal' },
+      { weapon: 'bear', note: '' },
+      { weapon: '熊拳', note: '' },
+      { weapon: 'arcane', note: '' },
+    ] },
+    { role: 'dps', slots: [
+      { weapon: 'Forge', note: 'royal' },
+      { weapon: 'LC', note: '' },
+      { weapon: 'LC', note: 'Druid cowl 鳥頭' },
+      { weapon: 'Fire', note: '恐懼火＋刺客頭，或火鳥＋鳥頭' },
+      { weapon: 'Rot/頭顱', note: '' },
+    ] },
+    { role: 'healer', slots: [
+      { weapon: 'Holy', note: '' },
+      { weapon: 'Holy', note: '' },
+      { weapon: 'Wild', note: '狂野' },
+    ] },
+    { role: 'other', name: 'Rat', slots: [
+      { weapon: 'Rat 1h Holy / rat', note: '不耗藍頭、跟主團奶前點（非啞巴位）' },
+      { weapon: 'any dps / rat', note: '' },
+    ] },
+  ],
+};
+
+const DEFAULT_CONFIG = IS_CL20 ? CL20_CONFIG : {
   event: { title: '20-Man Roster', time: '', note: '' },
   comp: [
     { role: 'tank', slots: [
@@ -1125,7 +1163,7 @@ function tick() {
 }
 
 /* ================= Discord(Webhook)================= */
-const LS_DISCORD = 'roster.discord';
+const LS_DISCORD = rosterKey('discord');
 const WEBHOOK_RE = /^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+/;
 function dcCfg() {
   let c = {};
@@ -1326,6 +1364,10 @@ let seeding = false;
 async function seedConfig() {
   if (seeding || !state.isAdmin || !state.loaded.has('config') || state.config != null) return;
   seeding = true;
+  if (IS_CL20) {
+    await write({ config: DEFAULT_CONFIG }, t('toast.seeded'));
+    return;
+  }
   let legacy = null;
   try {
     const res = await fetch('legacy-roster.json', { cache: 'no-store' });
@@ -1373,7 +1415,20 @@ async function logout() {
   toast(t('toast.loggedOut'));
 }
 
-function connect(B) {
+function rosterBackend(backend) {
+  if (!IS_CL20) return backend;
+
+  const pathFor = path => path.startsWith('admins/') ? path : 'cl20/' + path;
+  return {
+    ...backend,
+    watch: (path, ...args) => backend.watch(pathFor(path), ...args),
+    update: patch => backend.update(Object.fromEntries(Object.entries(patch).map(([path, value]) => [pathFor(path), value]))),
+    claim: (path, value) => backend.claim(pathFor(path), value),
+  };
+}
+
+function connect(backend) {
+  const B = rosterBackend(backend);
   state.backend = B;
   B.watchConnected(c => { state.connected = c; renderLive(); });
   B.watch('config', v => {
